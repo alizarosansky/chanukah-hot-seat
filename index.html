@@ -63,8 +63,8 @@
             <div class="card pack-card">
               <div class="card-header">
                 <div>
-                  <h2>1. Choose a Word Pack</h2>
-                  <p class="muted">Pick a ready-to-play pack or use your own classroom list.</p>
+                  <h2>1. Choose a Chanukah Pack</h2>
+                  <p class="muted">Pick a Chanukah word pack or create your own holiday list.</p>
                 </div>
                 <button type="button" id="openCustomModalBtn" class="btn btn-gold">
                   + Create Custom List
@@ -72,6 +72,26 @@
               </div>
 
               <div id="packList" class="pack-list" role="radiogroup" aria-label="Word packs"></div>
+
+              <div class="pack-preview" id="packPreview" aria-live="polite">
+                <div class="pack-preview-header">
+                  <div>
+                    <h3 id="previewPackTitle">Words in This Pack</h3>
+                    <p class="muted" id="previewPackSubtitle">
+                      Click any word's × to remove it, or edit the full list before playing.
+                    </p>
+                  </div>
+                  <div class="pack-preview-actions">
+                    <button type="button" id="resetPackBtn" class="btn btn-sm btn-ghost" hidden>
+                      Reset Default
+                    </button>
+                    <button type="button" id="editSelectedPackBtn" class="btn btn-sm btn-gold">
+                      Edit Words
+                    </button>
+                  </div>
+                </div>
+                <div id="previewWordChips" class="preview-word-chips"></div>
+              </div>
             </div>
 
             <div class="card settings-card">
@@ -286,7 +306,7 @@
             <input
               id="customPackName"
               type="text"
-              placeholder="e.g., Grade 4 Science Vocabulary"
+              placeholder="e.g., Grade 3 Chanukah Words"
               required
               maxlength="60"
             />
@@ -300,7 +320,7 @@
             <textarea
               id="customPackWords"
               rows="8"
-              placeholder="Photosynthesis&#10;Evaporation&#10;Gravity&#10;A plant making its own food"
+              placeholder="Chanukiah&#10;Olive Oil&#10;Chocolate Gelt&#10;Spinning a dreidel with friends"
               required
             ></textarea>
           </div>
@@ -333,8 +353,8 @@
               class, with the student's back to the screen.
             </li>
             <li>
-              <strong>Pick a Pack &amp; Timer:</strong> Choose a built-in Chanukah, icebreaker, or
-              review pack — or paste your own vocabulary list.
+              <strong>Pick a Chanukah Pack &amp; Timer:</strong> Choose a built-in Chanukah pack —
+              or preview, edit, or create your own holiday word list.
             </li>
             <li>
               <strong>Give Great Clues:</strong> Classmates give clues, definitions, examples, or

@@ -1,9 +1,11 @@
 (() => {
   const STORAGE_KEY_CUSTOM = "chanukahHotSeat.customPacks.v1";
+  const STORAGE_KEY_EDITED_BUILTINS = "chanukahHotSeat.editedBuiltins.v1";
   const STORAGE_KEY_PREFS = "chanukahHotSeat.prefs.v1";
 
   const state = {
     customPacks: loadCustomPacks(),
+    editedBuiltins: loadEditedBuiltins(),
     selectedPackId: "chanukah-traditions",
     roundSeconds: 60,
     shuffle: true,
@@ -34,6 +36,10 @@
 
   const els = {
     packList: document.getElementById("packList"),
+    previewPackTitle: document.getElementById("previewPackTitle"),
+    previewWordChips: document.getElementById("previewWordChips"),
+    editSelectedPackBtn: document.getElementById("editSelectedPackBtn"),
+    resetPackBtn: document.getElementById("resetPackBtn"),
     timerPresets: document.getElementById("timerPresets"),
     customSecondsInput: document.getElementById("customSecondsInput"),
     shuffleToggle: document.getElementById("shuffleToggle"),
@@ -114,6 +120,24 @@
     }
   }
 
+  function loadEditedBuiltins() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_EDITED_BUILTINS);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveEditedBuiltins() {
+    try {
+      localStorage.setItem(STORAGE_KEY_EDITED_BUILTINS, JSON.stringify(state.editedBuiltins));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
   function loadPrefs() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY_PREFS);
@@ -149,7 +173,17 @@
   /* -------------------- PACK MANAGEMENT -------------------- */
 
   function getAllPacks() {
-    return [...(window.BUILTIN_PACKS || []), ...state.customPacks];
+    const builtins = (window.BUILTIN_PACKS || []).map((pack) => {
+      const override = state.editedBuiltins[pack.id];
+      if (!override) return pack;
+      return {
+        ...pack,
+        title: override.title || pack.title,
+        words: Array.isArray(override.words) ? override.words : pack.words,
+        isEditedBuiltin: true
+      };
+    });
+    return [...builtins, ...state.customPacks];
   }
 
   function getPackById(id) {
@@ -240,7 +274,75 @@
       els.packList.appendChild(item);
     });
 
+    renderPackPreview();
     renderSelectedSummary();
+  }
+
+  function renderPackPreview() {
+    const pack = getSelectedPack();
+    if (!pack) return;
+
+    els.previewPackTitle.textContent = `Words in "${pack.title}" (${pack.words.length})`;
+    els.resetPackBtn.hidden = !pack.isEditedBuiltin;
+    els.previewWordChips.innerHTML = "";
+
+    pack.words.forEach((wordObj, index) => {
+      const chip = document.createElement("span");
+      chip.className = "preview-chip";
+
+      const label = document.createElement("span");
+      label.textContent = wordObj.text;
+
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "preview-chip-remove";
+      removeBtn.setAttribute("aria-label", `Remove ${wordObj.text}`);
+      removeBtn.title = "Remove word";
+      removeBtn.textContent = "×";
+      removeBtn.addEventListener("click", () => removeSingleWordFromSelectedPack(index));
+
+      chip.appendChild(label);
+      chip.appendChild(removeBtn);
+      els.previewWordChips.appendChild(chip);
+    });
+  }
+
+  function removeSingleWordFromSelectedPack(wordIndex) {
+    const pack = getSelectedPack();
+    if (!pack) return;
+    if (pack.words.length <= 2) {
+      window.alert("Keep at least 2 words in a pack so your class can play a round.");
+      return;
+    }
+
+    const updatedWords = pack.words.filter((_, idx) => idx !== wordIndex);
+    if (pack.isCustom) {
+      const custom = state.customPacks.find((p) => p.id === pack.id);
+      if (custom) {
+        custom.words = updatedWords;
+        saveCustomPacks();
+      }
+    } else {
+      state.editedBuiltins[pack.id] = {
+        title: pack.title,
+        words: updatedWords
+      };
+      saveEditedBuiltins();
+    }
+
+    state.deck = [];
+    state.deckIndex = 0;
+    renderPackList();
+  }
+
+  function resetSelectedBuiltinPack() {
+    const pack = getSelectedPack();
+    if (!pack || !pack.isEditedBuiltin) return;
+    delete state.editedBuiltins[pack.id];
+    saveEditedBuiltins();
+    state.deck = [];
+    state.deckIndex = 0;
+    renderPackList();
   }
 
   function selectPack(packId) {
@@ -618,7 +720,7 @@
     if (editPackId) {
       const pack = getPackById(editPackId);
       if (!pack) return;
-      els.customModalTitle.textContent = "Edit Custom Word List";
+      els.customModalTitle.textContent = "Edit Word List";
       els.customPackName.value = pack.title;
       els.customPackWords.value = pack.words.map((w) => w.text).join("\n");
     } else {
@@ -651,11 +753,29 @@
     }
 
     if (state.editingPackId) {
-      const existing = state.customPacks.find((p) => p.id === state.editingPackId);
-      if (existing) {
-        existing.title = title;
-        existing.words = words;
-        state.selectedPackId = existing.id;
+      const existingCustom = state.customPacks.find((p) => p.id === state.editingPackId);
+      if (existingCustom) {
+        existingCustom.title = title;
+        existingCustom.words = words;
+        state.selectedPackId = existingCustom.id;
+        saveCustomPacks();
+      } else {
+        const builtinOriginal = (window.BUILTIN_PACKS || []).find((p) => p.id === state.editingPackId);
+        if (builtinOriginal) {
+          const categoryMap = new Map(
+            builtinOriginal.words.map((w) => [w.text.toLowerCase(), w.category])
+          );
+          const mergedWords = words.map((w) => ({
+            text: w.text,
+            category: categoryMap.get(w.text.toLowerCase()) || builtinOriginal.tag || "Custom"
+          }));
+          state.editedBuiltins[builtinOriginal.id] = {
+            title,
+            words: mergedWords
+          };
+          state.selectedPackId = builtinOriginal.id;
+          saveEditedBuiltins();
+        }
       }
     } else {
       const newPack = {
@@ -669,11 +789,11 @@
       };
       state.customPacks.unshift(newPack);
       state.selectedPackId = newPack.id;
+      saveCustomPacks();
     }
 
     state.deck = [];
     state.deckIndex = 0;
-    saveCustomPacks();
     savePrefs();
     renderPackList();
     closeCustomModal();
@@ -741,6 +861,8 @@
     els.backToSetupBtn.addEventListener("click", () => showView("setup"));
 
     els.openCustomModalBtn.addEventListener("click", () => openCustomModal(null));
+    els.editSelectedPackBtn.addEventListener("click", () => openCustomModal(state.selectedPackId));
+    els.resetPackBtn.addEventListener("click", resetSelectedBuiltinPack);
     els.closeCustomModalBtn.addEventListener("click", closeCustomModal);
     els.cancelCustomModalBtn.addEventListener("click", closeCustomModal);
     els.customPackForm.addEventListener("submit", handleSaveCustomPack);
