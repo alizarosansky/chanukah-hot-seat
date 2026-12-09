@@ -480,8 +480,19 @@
     showView("ready");
   }
 
+  function trackUsageEvent(path, title) {
+    try {
+      if (window.goatcounter && typeof window.goatcounter.count === "function") {
+        window.goatcounter.count({ path, title, event: true });
+      }
+    } catch {
+      // Ignore analytics errors if blocked or offline
+    }
+  }
+
   function startRound() {
     const pack = getSelectedPack();
+    trackUsageEvent("round-started", `Round Started: ${pack.title}`);
     state.guessed = [];
     state.skipped = [];
     state.isPaused = false;
@@ -619,6 +630,7 @@
     }
 
     const score = state.guessed.length;
+    trackUsageEvent("round-completed", "Round Completed");
     const savedClass = recordRoundScore(score);
     els.summaryScore.textContent = String(score);
     els.summaryWordUnit.textContent = score === 1 ? "word" : "words";
