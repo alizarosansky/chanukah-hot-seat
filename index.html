@@ -15,6 +15,78 @@
   <body>
     <div class="starfield" aria-hidden="true"></div>
 
+    <!-- FESTIVE CHANUKAH STRING LIGHTS & GARLAND -->
+    <div class="chanukah-garland" aria-hidden="true">
+      <svg viewBox="0 0 1200 72" preserveAspectRatio="none" class="garland-svg">
+        <path
+          d="M0 12 Q150 54 300 20 T600 22 T900 20 T1200 12"
+          fill="none"
+          stroke="rgba(255, 217, 112, 0.55)"
+          stroke-width="2.5"
+        />
+        <!-- Glowing fairy bulbs & hanging charms along the garland -->
+        <g class="bulb bulb-1"><circle cx="90" cy="30" r="6" fill="#ffd970" /><circle cx="90" cy="30" r="12" fill="rgba(255,217,112,0.28)" /></g>
+        <g class="bulb bulb-2"><circle cx="215" cy="32" r="5.5" fill="#93c5fd" /><circle cx="215" cy="32" r="11" fill="rgba(147,197,253,0.28)" /></g>
+        <g class="bulb bulb-3"><circle cx="365" cy="14" r="6" fill="#ffd970" /><circle cx="365" cy="14" r="12" fill="rgba(255,217,112,0.28)" /></g>
+        <g class="bulb bulb-1"><circle cx="510" cy="18" r="5.5" fill="#ffffff" /><circle cx="510" cy="18" r="11" fill="rgba(255,255,255,0.24)" /></g>
+        <g class="bulb bulb-2"><circle cx="675" cy="33" r="6" fill="#ffd970" /><circle cx="675" cy="33" r="12" fill="rgba(255,217,112,0.28)" /></g>
+        <g class="bulb bulb-3"><circle cx="825" cy="29" r="5.5" fill="#93c5fd" /><circle cx="825" cy="29" r="11" fill="rgba(147,197,253,0.28)" /></g>
+        <g class="bulb bulb-1"><circle cx="975" cy="14" r="6" fill="#ffd970" /><circle cx="975" cy="14" r="12" fill="rgba(255,217,112,0.28)" /></g>
+        <g class="bulb bulb-2"><circle cx="1110" cy="24" r="5.5" fill="#ffffff" /><circle cx="1110" cy="24" r="11" fill="rgba(255,255,255,0.24)" /></g>
+      </svg>
+      <div class="garland-charms">
+        <span class="charm charm-1">✡</span>
+        <span class="charm charm-2">🕎</span>
+        <span class="charm charm-3">✦</span>
+        <span class="charm charm-4">🪙</span>
+        <span class="charm charm-5">✡</span>
+        <span class="charm charm-6">🍩</span>
+        <span class="charm charm-7">✦</span>
+      </div>
+    </div>
+
+    <!-- FLOATING EDGE CHANUKAH DECORATIONS -->
+    <div class="floating-decor" aria-hidden="true">
+      <!-- Floating Dreidel (left) -->
+      <div class="float-item float-dreidel-left">
+        <svg viewBox="0 0 64 64" width="58" height="58" fill="none">
+          <rect x="28" y="4" width="8" height="12" rx="4" fill="#ffd970" />
+          <path d="M14 20C14 16.7 16.7 14 20 14H44C47.3 14 50 16.7 50 20V38L32 58L14 38V20Z" fill="#2563eb" stroke="#ffd970" stroke-width="3" />
+          <text x="32" y="38" text-anchor="middle" fill="#fff8dc" font-family="Fredoka, sans-serif" font-size="22" font-weight="700">ה</text>
+        </svg>
+      </div>
+
+      <!-- Floating Gelt Coins (bottom-left) -->
+      <div class="float-item float-gelt-left">
+        <svg viewBox="0 0 90 70" width="76" height="60" fill="none">
+          <circle cx="30" cy="40" r="20" fill="#f5b727" stroke="#fff3c4" stroke-width="2.5" />
+          <circle cx="30" cy="40" r="15" fill="none" stroke="#b47b09" stroke-width="1.5" stroke-dasharray="3 2" />
+          <text x="30" y="46" text-anchor="middle" fill="#7c4d03" font-size="16" font-weight="700">✡</text>
+          <circle cx="58" cy="30" r="18" fill="#ffd970" stroke="#fff8dc" stroke-width="2.5" />
+          <circle cx="58" cy="30" r="13" fill="none" stroke="#c88a12" stroke-width="1.5" stroke-dasharray="3 2" />
+          <text x="58" y="36" text-anchor="middle" fill="#7c4d03" font-size="15" font-weight="700">✡</text>
+        </svg>
+      </div>
+
+      <!-- Floating Star of David (top-right) -->
+      <div class="float-item float-star-right">
+        <svg viewBox="0 0 64 64" width="54" height="54" fill="none">
+          <polygon points="32,6 54,44 10,44" stroke="#ffd970" stroke-width="3.2" fill="rgba(255,217,112,0.12)" stroke-linejoin="round" />
+          <polygon points="32,58 54,20 10,20" stroke="#93c5fd" stroke-width="3.2" fill="rgba(147,197,253,0.12)" stroke-linejoin="round" />
+        </svg>
+      </div>
+
+      <!-- Floating Oil Jug (bottom-right) -->
+      <div class="float-item float-jug-right">
+        <svg viewBox="0 0 64 64" width="58" height="58" fill="none">
+          <rect x="24" y="10" width="16" height="6" rx="3" fill="#ffd970" />
+          <path d="M26 16 L24 24 C15 28 14 48 24 54 H40 C50 48 49 28 40 24 L38 16 Z" fill="#3b82f6" stroke="#ffd970" stroke-width="2.5" />
+          <path d="M41 24 C50 24 52 36 44 40" fill="none" stroke="#ffd970" stroke-width="3" stroke-linecap="round" />
+          <path d="M32 29 C35 34 36 39 32 42 C28 39 29 34 32 29 Z" fill="#ffd970" />
+        </svg>
+      </div>
+    </div>
+
     <div class="app-shell">
       <header class="top-bar">
         <div class="brand">
@@ -41,12 +113,18 @@
             </svg>
           </span>
           <div>
-            <h1>Chanukah Hot Seat</h1>
+            <div class="brand-title-row">
+              <h1>Chanukah Hot Seat</h1>
+              <span class="chag-badge">✨ Chag Sameach!</span>
+            </div>
             <p class="subtitle">Face the class, listen for clues, and light up the menorah!</p>
           </div>
         </div>
 
         <div class="top-actions">
+          <button type="button" id="leaderboardBtn" class="btn btn-gold">
+            🏆 Leaderboard
+          </button>
           <button type="button" id="howToPlayBtn" class="btn btn-ghost">
             How to Play
           </button>
@@ -97,6 +175,18 @@
             <div class="card settings-card">
               <h2>2. Round Settings</h2>
               <p class="muted">Adjust the timer to match your grade level and activity.</p>
+
+              <div class="setting-group">
+                <label class="setting-label" for="classSelect">Class / Team (for Leaderboard)</label>
+                <div class="class-picker-row">
+                  <select id="classSelect" class="class-select">
+                    <option value="">No class selected (just for fun)</option>
+                  </select>
+                  <button type="button" id="addClassBtn" class="btn btn-sm btn-ghost">
+                    + Add Class
+                  </button>
+                </div>
+              </div>
 
               <div class="setting-group">
                 <label class="setting-label">Round Timer</label>
@@ -219,7 +309,9 @@
 
           <div class="board-stage">
             <div class="word-card" id="wordCard">
-              <div class="word-card-sparkles" aria-hidden="true">✦ ✧ ✦</div>
+              <div class="word-card-corner corner-tl" aria-hidden="true">✡</div>
+              <div class="word-card-corner corner-bl" aria-hidden="true">✦</div>
+              <div class="word-card-sparkles" aria-hidden="true">✦ ✡ ✦</div>
               <div class="word-hint-label" id="wordCategoryLabel">Chanukah</div>
               <div class="target-word" id="targetWord" aria-live="polite">Dreidel</div>
               <div class="hidden-cover" id="hiddenCover" aria-hidden="true">
@@ -265,6 +357,7 @@
                 Your Hot Seat player guessed <strong id="summaryScore">0</strong>
                 <span id="summaryWordUnit">words</span>!
               </p>
+              <p class="summary-leaderboard-note" id="summaryLeaderboardNote" hidden></p>
             </div>
 
             <div class="summary-lists">
@@ -281,6 +374,9 @@
             <div class="summary-actions">
               <button type="button" id="nextPlayerBtn" class="btn btn-primary btn-xl">
                 Next Player (Same Pack)
+              </button>
+              <button type="button" id="viewLeaderboardFromSummaryBtn" class="btn btn-gold btn-lg">
+                🏆 View Leaderboard
               </button>
               <button type="button" id="backToSetupBtn" class="btn btn-ghost btn-lg">
                 Choose Another Pack
@@ -368,6 +464,45 @@
           <div class="modal-footer">
             <button type="button" id="gotItHowToBtn" class="btn btn-primary">
               Let's Play!
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CLASS LEADERBOARD MODAL -->
+    <div id="leaderboardModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="leaderboardModalTitle" hidden>
+      <div class="modal-card modal-card-wide">
+        <div class="modal-header">
+          <h2 id="leaderboardModalTitle">🏆 Chanukah Class Leaderboard</h2>
+          <button type="button" class="icon-close" id="closeLeaderboardModalBtn" aria-label="Close">
+            ×
+          </button>
+        </div>
+        <div class="modal-body">
+          <form id="quickAddClassForm" class="quick-class-form">
+            <input
+              id="quickClassNameInput"
+              type="text"
+              placeholder="Add a class (e.g., Grade 4A, Period 2, Team Dreidel)"
+              maxlength="40"
+              required
+            />
+            <button type="submit" class="btn btn-gold btn-sm">+ Add Class</button>
+          </form>
+
+          <div id="leaderboardList" class="leaderboard-list"></div>
+
+          <p class="leaderboard-footnote">
+            Scores save automatically on this computer after each round.
+          </p>
+
+          <div class="modal-footer modal-footer-between">
+            <button type="button" id="resetLeaderboardBtn" class="btn btn-sm btn-danger-soft">
+              Reset All Scores
+            </button>
+            <button type="button" id="doneLeaderboardBtn" class="btn btn-primary">
+              Done
             </button>
           </div>
         </div>

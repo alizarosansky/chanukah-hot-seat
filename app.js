@@ -1,11 +1,14 @@
 (() => {
   const STORAGE_KEY_CUSTOM = "chanukahHotSeat.customPacks.v1";
   const STORAGE_KEY_EDITED_BUILTINS = "chanukahHotSeat.editedBuiltins.v1";
+  const STORAGE_KEY_LEADERBOARD = "chanukahHotSeat.leaderboard.v1";
   const STORAGE_KEY_PREFS = "chanukahHotSeat.prefs.v1";
 
   const state = {
     customPacks: loadCustomPacks(),
     editedBuiltins: loadEditedBuiltins(),
+    classes: loadLeaderboard(),
+    selectedClassId: "",
     selectedPackId: "chanukah-traditions",
     roundSeconds: 60,
     shuffle: true,
@@ -40,6 +43,8 @@
     previewWordChips: document.getElementById("previewWordChips"),
     editSelectedPackBtn: document.getElementById("editSelectedPackBtn"),
     resetPackBtn: document.getElementById("resetPackBtn"),
+    classSelect: document.getElementById("classSelect"),
+    addClassBtn: document.getElementById("addClassBtn"),
     timerPresets: document.getElementById("timerPresets"),
     customSecondsInput: document.getElementById("customSecondsInput"),
     shuffleToggle: document.getElementById("shuffleToggle"),
@@ -76,12 +81,23 @@
     summaryHeadline: document.getElementById("summaryHeadline"),
     summaryScore: document.getElementById("summaryScore"),
     summaryWordUnit: document.getElementById("summaryWordUnit"),
+    summaryLeaderboardNote: document.getElementById("summaryLeaderboardNote"),
     guessedCount: document.getElementById("guessedCount"),
     skippedCount: document.getElementById("skippedCount"),
     guessedList: document.getElementById("guessedList"),
     skippedList: document.getElementById("skippedList"),
     nextPlayerBtn: document.getElementById("nextPlayerBtn"),
+    viewLeaderboardFromSummaryBtn: document.getElementById("viewLeaderboardFromSummaryBtn"),
     backToSetupBtn: document.getElementById("backToSetupBtn"),
+
+    leaderboardBtn: document.getElementById("leaderboardBtn"),
+    leaderboardModal: document.getElementById("leaderboardModal"),
+    closeLeaderboardModalBtn: document.getElementById("closeLeaderboardModalBtn"),
+    doneLeaderboardBtn: document.getElementById("doneLeaderboardBtn"),
+    quickAddClassForm: document.getElementById("quickAddClassForm"),
+    quickClassNameInput: document.getElementById("quickClassNameInput"),
+    leaderboardList: document.getElementById("leaderboardList"),
+    resetLeaderboardBtn: document.getElementById("resetLeaderboardBtn"),
 
     customModal: document.getElementById("customModal"),
     customModalTitle: document.getElementById("customModalTitle"),
@@ -138,6 +154,24 @@
     }
   }
 
+  function loadLeaderboard() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_LEADERBOARD);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveLeaderboard() {
+    try {
+      localStorage.setItem(STORAGE_KEY_LEADERBOARD, JSON.stringify(state.classes));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
   function loadPrefs() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY_PREFS);
@@ -148,6 +182,9 @@
       if (typeof prefs.showCategory === "boolean") state.showCategory = prefs.showCategory;
       if (typeof prefs.selectedPackId === "string" && getPackById(prefs.selectedPackId)) {
         state.selectedPackId = prefs.selectedPackId;
+      }
+      if (typeof prefs.selectedClassId === "string" && getClassById(prefs.selectedClassId)) {
+        state.selectedClassId = prefs.selectedClassId;
       }
     } catch {
       // Ignore malformed stored preferences
@@ -162,7 +199,8 @@
           roundSeconds: state.roundSeconds,
           shuffle: state.shuffle,
           showCategory: state.showCategory,
-          selectedPackId: state.selectedPackId
+          selectedPackId: state.selectedPackId,
+          selectedClassId: state.selectedClassId
         })
       );
     } catch {
@@ -581,10 +619,18 @@
     }
 
     const score = state.guessed.length;
+    const savedClass = recordRoundScore(score);
     els.summaryScore.textContent = String(score);
     els.summaryWordUnit.textContent = score === 1 ? "word" : "words";
     els.guessedCount.textContent = String(state.guessed.length);
     els.skippedCount.textContent = String(state.skipped.length);
+
+    if (savedClass) {
+      els.summaryLeaderboardNote.textContent = `🏆 Added +${score} to ${savedClass.name} (Total: ${savedClass.totalPoints})`;
+      els.summaryLeaderboardNote.hidden = false;
+    } else {
+      els.summaryLeaderboardNote.hidden = true;
+    }
 
     if (score >= 8) {
       els.summaryEmoji.textContent = "🕎✨";
@@ -692,6 +738,146 @@
     } else {
       els.menorahMessage.textContent = `Full menorah glowing + ${litCount - 8} bonus gelt!`;
     }
+  }
+
+  /* -------------------- CLASS LEADERBOARD -------------------- */
+
+  function getClassById(id) {
+    return state.classes.find((c) => c.id === id) || null;
+  }
+
+  function addClass(name) {
+    const clean = name.trim();
+    if (!clean) return null;
+
+    const existing = state.classes.find((c) => c.name.toLowerCase() === clean.toLowerCase());
+    if (existing) {
+      state.selectedClassId = existing.id;
+      savePrefs();
+      renderClassSelect();
+      renderLeaderboard();
+      return existing;
+    }
+
+    const newClass = {
+      id: `class-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      name: clean,
+      totalPoints: 0,
+      roundsPlayed: 0,
+      bestRound: 0
+    };
+    state.classes.push(newClass);
+    state.selectedClassId = newClass.id;
+    saveLeaderboard();
+    savePrefs();
+    renderClassSelect();
+    renderLeaderboard();
+    return newClass;
+  }
+
+  function removeClass(classId) {
+    const cls = getClassById(classId);
+    if (!cls) return;
+    if (!window.confirm(`Remove "${cls.name}" from the Class Leaderboard?`)) return;
+
+    state.classes = state.classes.filter((c) => c.id !== classId);
+    if (state.selectedClassId === classId) {
+      state.selectedClassId = "";
+      savePrefs();
+    }
+    saveLeaderboard();
+    renderClassSelect();
+    renderLeaderboard();
+  }
+
+  function recordRoundScore(score) {
+    const cls = getClassById(state.selectedClassId);
+    if (!cls) return null;
+    cls.totalPoints += score;
+    cls.roundsPlayed += 1;
+    cls.bestRound = Math.max(cls.bestRound, score);
+    saveLeaderboard();
+    renderClassSelect();
+    renderLeaderboard();
+    return cls;
+  }
+
+  function renderClassSelect() {
+    els.classSelect.innerHTML = `<option value="">No class selected (just for fun)</option>`;
+    state.classes.forEach((cls) => {
+      const opt = document.createElement("option");
+      opt.value = cls.id;
+      opt.textContent = `${cls.name} (${cls.totalPoints} pts)`;
+      els.classSelect.appendChild(opt);
+    });
+    els.classSelect.value = state.selectedClassId || "";
+  }
+
+  function renderLeaderboard() {
+    els.leaderboardList.innerHTML = "";
+    els.resetLeaderboardBtn.hidden = state.classes.length === 0;
+
+    if (state.classes.length === 0) {
+      els.leaderboardList.innerHTML = `
+        <div class="leaderboard-empty">
+          <strong>No classes on the leaderboard yet!</strong><br />
+          Add your classes above (like <em>Grade 4A</em> or <em>Period 2</em>), select a class
+          before playing, and their Chanukah Hot Seat scores will appear here.
+        </div>
+      `;
+      return;
+    }
+
+    const sorted = [...state.classes].sort(
+      (a, b) => b.totalPoints - a.totalPoints || b.bestRound - a.bestRound || a.name.localeCompare(b.name)
+    );
+
+    const medals = ["🥇", "🥈", "🥉"];
+
+    sorted.forEach((cls, index) => {
+      const row = document.createElement("div");
+      const isActive = cls.id === state.selectedClassId;
+      row.className = `leaderboard-row${index === 0 ? " rank-1" : ""}${isActive ? " is-active-class" : ""}`;
+
+      const rankLabel = medals[index] || `#${index + 1}`;
+      const roundsText = `${cls.roundsPlayed} ${cls.roundsPlayed === 1 ? "round" : "rounds"} · Best: ${cls.bestRound}`;
+
+      row.innerHTML = `
+        <div class="lb-rank">${rankLabel}</div>
+        <div class="lb-info">
+          <div class="lb-name">${escapeHtml(cls.name)}</div>
+          <div class="lb-sub">${roundsText}</div>
+        </div>
+        <div class="lb-score">
+          <strong>${cls.totalPoints}</strong>
+          <span>${cls.totalPoints === 1 ? "word" : "words"}</span>
+        </div>
+        <button type="button" class="pack-mini-btn delete" data-remove-class="${cls.id}" aria-label="Remove ${escapeHtml(cls.name)}">
+          ×
+        </button>
+      `;
+
+      row.querySelector("[data-remove-class]").addEventListener("click", () => removeClass(cls.id));
+      els.leaderboardList.appendChild(row);
+    });
+  }
+
+  function openLeaderboardModal() {
+    renderLeaderboard();
+    els.leaderboardModal.hidden = false;
+  }
+
+  function resetAllLeaderboardScores() {
+    if (state.classes.length === 0) return;
+    if (!window.confirm("Reset all class scores back to 0?")) return;
+    state.classes.forEach((cls) => {
+      cls.totalPoints = 0;
+      cls.roundsPlayed = 0;
+      cls.bestRound = 0;
+    });
+    saveLeaderboard();
+    renderClassSelect();
+    renderLeaderboard();
   }
 
   /* -------------------- CELEBRATION CONFETTI -------------------- */
@@ -858,7 +1044,33 @@
     els.endRoundBtn.addEventListener("click", () => endRound(false));
 
     els.nextPlayerBtn.addEventListener("click", () => prepareReadyCurtain(true));
+    els.viewLeaderboardFromSummaryBtn.addEventListener("click", openLeaderboardModal);
     els.backToSetupBtn.addEventListener("click", () => showView("setup"));
+
+    els.classSelect.addEventListener("change", () => {
+      state.selectedClassId = els.classSelect.value;
+      savePrefs();
+    });
+
+    els.addClassBtn.addEventListener("click", () => {
+      openLeaderboardModal();
+      els.quickClassNameInput.focus();
+    });
+
+    els.leaderboardBtn.addEventListener("click", openLeaderboardModal);
+    els.closeLeaderboardModalBtn.addEventListener("click", () => {
+      els.leaderboardModal.hidden = true;
+    });
+    els.doneLeaderboardBtn.addEventListener("click", () => {
+      els.leaderboardModal.hidden = true;
+    });
+    els.quickAddClassForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (addClass(els.quickClassNameInput.value)) {
+        els.quickClassNameInput.value = "";
+      }
+    });
+    els.resetLeaderboardBtn.addEventListener("click", resetAllLeaderboardScores);
 
     els.openCustomModalBtn.addEventListener("click", () => openCustomModal(null));
     els.editSelectedPackBtn.addEventListener("click", () => openCustomModal(state.selectedPackId));
@@ -877,7 +1089,7 @@
       els.howToModal.hidden = true;
     });
 
-    [els.customModal, els.howToModal].forEach((modal) => {
+    [els.customModal, els.howToModal, els.leaderboardModal].forEach((modal) => {
       modal.addEventListener("click", (event) => {
         if (event.target === modal) modal.hidden = true;
       });
@@ -891,10 +1103,11 @@
 
     // Teacher keyboard shortcuts during gameplay
     document.addEventListener("keydown", (event) => {
-      if (!els.customModal.hidden || !els.howToModal.hidden) {
+      if (!els.customModal.hidden || !els.howToModal.hidden || !els.leaderboardModal.hidden) {
         if (event.key === "Escape") {
           els.customModal.hidden = true;
           els.howToModal.hidden = true;
+          els.leaderboardModal.hidden = true;
         }
         return;
       }
@@ -924,6 +1137,8 @@
     loadPrefs();
     buildMenorahSvg();
     syncTimerControls();
+    renderClassSelect();
+    renderLeaderboard();
     renderPackList();
     bindEvents();
   }
