@@ -173,8 +173,8 @@
             </div>
 
             <div class="card settings-card">
-              <h2>2. Round Settings</h2>
-              <p class="muted">Adjust the timer to match your grade level and activity.</p>
+              <h2>2. Session Settings</h2>
+              <p class="muted">Set how long each student gets to guess their word.</p>
 
               <div class="setting-group">
                 <label class="setting-label" for="classSelect">Class / Team (for Leaderboard)</label>
@@ -189,7 +189,7 @@
               </div>
 
               <div class="setting-group">
-                <label class="setting-label">Round Timer</label>
+                <label class="setting-label">Time Per Word (Each Student)</label>
                 <div class="timer-presets" id="timerPresets">
                   <button type="button" class="chip" data-seconds="30">30s</button>
                   <button type="button" class="chip" data-seconds="45">45s</button>
@@ -226,7 +226,7 @@
               <div class="selected-summary" id="selectedSummary"></div>
 
               <button type="button" id="startGameBtn" class="btn btn-primary btn-xl">
-                Start Hot Seat Round
+                Start Hot Seat Session
               </button>
             </div>
           </div>
@@ -302,7 +302,7 @@
                 Hide Word
               </button>
               <button type="button" id="endRoundBtn" class="btn btn-sm btn-danger-soft">
-                End Round
+                End Session
               </button>
             </div>
           </div>
@@ -315,10 +315,13 @@
               <div class="word-hint-label" id="wordCategoryLabel">Chanukah</div>
               <div class="target-word" id="targetWord" aria-live="polite">Dreidel</div>
               <div class="hidden-cover" id="hiddenCover" aria-hidden="true">
-                <span class="cover-icon">🙈</span>
-                <p>Word Hidden — No Peeking!</p>
-                <button type="button" id="unhideWordBtn" class="btn btn-gold">
-                  Show Word Again
+                <span class="cover-icon" id="coverIcon">🙈</span>
+                <p class="cover-title" id="coverTitle">Word Hidden — No Peeking!</p>
+                <p class="cover-subtitle" id="coverSubtitle">
+                  Seat the next student facing the class, then reveal their word.
+                </p>
+                <button type="button" id="unhideWordBtn" class="btn btn-gold btn-lg">
+                  Reveal Word &amp; Start Timer
                 </button>
               </div>
               <div class="word-progress" id="wordProgress">Card 1 of 20</div>
@@ -352,10 +355,10 @@
           <div class="card summary-card">
             <div class="summary-banner">
               <span class="summary-emoji" id="summaryEmoji" aria-hidden="true">🕎</span>
-              <h2 id="summaryHeadline">Mazel Tov! Round Complete!</h2>
+              <h2 id="summaryHeadline">Mazel Tov! Session Complete!</h2>
               <p class="summary-score-line">
-                Your Hot Seat player guessed <strong id="summaryScore">0</strong>
-                <span id="summaryWordUnit">words</span>!
+                Your class guessed <strong id="summaryScore">0</strong>
+                <span id="summaryWordUnit">words</span> this session!
               </p>
               <p class="summary-leaderboard-note" id="summaryLeaderboardNote" hidden></p>
             </div>
@@ -373,7 +376,7 @@
 
             <div class="summary-actions">
               <button type="button" id="nextPlayerBtn" class="btn btn-primary btn-xl">
-                Next Player (Same Pack)
+                Start New Session (Same Pack)
               </button>
               <button type="button" id="viewLeaderboardFromSummaryBtn" class="btn btn-gold btn-lg">
                 🏆 View Leaderboard

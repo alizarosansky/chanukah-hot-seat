@@ -25,7 +25,8 @@
     totalRoundTime: 60,
     timerId: null,
     isPaused: false,
-    isWordHidden: false,
+    isWordHidden: true,
+    turnState: "waiting",
     activeView: "setup"
   };
 
@@ -66,6 +67,9 @@
     addTimeBtn: document.getElementById("addTimeBtn"),
     hideWordBtn: document.getElementById("hideWordBtn"),
     hiddenCover: document.getElementById("hiddenCover"),
+    coverIcon: document.getElementById("coverIcon"),
+    coverTitle: document.getElementById("coverTitle"),
+    coverSubtitle: document.getElementById("coverSubtitle"),
     unhideWordBtn: document.getElementById("unhideWordBtn"),
     endRoundBtn: document.getElementById("endRoundBtn"),
     wordCard: document.getElementById("wordCard"),
@@ -490,20 +494,23 @@
     }
   }
 
-  function startRound() {
+  function startRound(keepExistingDeck = false) {
     const pack = getSelectedPack();
-    trackUsageEvent("round-started", `Round Started: ${pack.title}`);
+    if (!pack || pack.words.length === 0) return;
+
+    if (!keepExistingDeck || state.deck.length === 0 || state.deckIndex >= state.deck.length) {
+      state.deck = buildDeckForPack(pack);
+      state.deckIndex = 0;
+    }
+
+    trackUsageEvent("round-started", `Session Started: ${pack.title}`);
     state.guessed = [];
     state.skipped = [];
     state.isPaused = false;
-    state.isWordHidden = false;
-    state.timeLeft = state.roundSeconds;
-    state.totalRoundTime = state.roundSeconds;
 
     els.playPackName.textContent = pack.title;
     els.scoreValue.textContent = "0";
     els.pauseBtn.textContent = "Pause";
-    setWordHidden(false);
     renderMenorah(0);
 
     // Configure timer visibility
@@ -511,20 +518,19 @@
     els.pauseBtn.hidden = !hasTimer;
     els.addTimeBtn.hidden = !hasTimer;
     els.timerBarFill.parentElement.hidden = !hasTimer;
-    updateTimerDisplay();
 
-    showNextWord();
     showView("play");
-
-    if (hasTimer) {
-      startCountdown();
-    }
+    prepareNextTurnWaiting({
+      icon: "🙈",
+      title: "Word Hidden — Seat the Hot Seat Player!",
+      subtitle: "Have the first student sit facing the class with their back to the board, then reveal their word.",
+      buttonText: state.roundSeconds > 0 ? "Reveal Word & Start Timer" : "Reveal Word"
+    });
   }
 
   function showNextWord() {
     const pack = getSelectedPack();
     if (state.deckIndex >= state.deck.length) {
-      // Deck finished! Reshuffle automatically if we still have time, or end if pack had 1 word
       state.deck = buildDeckForPack(pack);
       state.deckIndex = 0;
     }
@@ -545,24 +551,109 @@
     els.wordProgress.textContent = `Card ${state.deckIndex} of ${state.deck.length}`;
   }
 
+  function syncTurnControls() {
+    const isWaiting = state.turnState === "waiting";
+    els.gotItBtn.disabled = isWaiting;
+    els.skipBtn.disabled = isWaiting;
+    els.hideWordBtn.disabled = isWaiting;
+    els.pauseBtn.disabled = isWaiting;
+    els.addTimeBtn.disabled = isWaiting;
+  }
+
+  function prepareNextTurnWaiting({ icon, title, subtitle, buttonText }) {
+    stopCountdown();
+    state.turnState = "waiting";
+    state.isPaused = false;
+    state.timeLeft = state.roundSeconds;
+    state.totalRoundTime = state.roundSeconds;
+    els.pauseBtn.textContent = "Pause";
+    updateTimerDisplay();
+
+    showNextWord();
+
+    els.coverIcon.textContent = icon;
+    els.coverTitle.textContent = title;
+    els.coverSubtitle.textContent = subtitle;
+    els.unhideWordBtn.textContent = buttonText;
+
+    setWordHidden(true);
+    syncTurnControls();
+  }
+
+  function revealWordAndStartTurn() {
+    if (state.activeView !== "play") return;
+
+    if (state.turnState === "waiting") {
+      state.turnState = "active";
+      state.isPaused = false;
+      els.pauseBtn.textContent = "Pause";
+      setWordHidden(false);
+      syncTurnControls();
+      if (state.roundSeconds > 0) {
+        startCountdown();
+      }
+      return;
+    }
+
+    // If temporarily hidden mid-turn, unhide and resume timer
+    setWordHidden(false);
+    if (state.roundSeconds > 0 && state.isPaused) {
+      state.isPaused = false;
+      els.pauseBtn.textContent = "Pause";
+    }
+  }
+
   function handleGotIt() {
-    if (state.activeView !== "play" || !state.currentWord) return;
+    if (state.activeView !== "play" || state.turnState !== "active" || !state.currentWord) return;
     state.guessed.push(state.currentWord.text);
-    els.scoreValue.textContent = String(state.guessed.length);
+    const total = state.guessed.length;
+    els.scoreValue.textContent = String(total);
 
     els.wordCard.classList.remove("flash-correct");
     void els.wordCard.offsetWidth;
     els.wordCard.classList.add("flash-correct");
 
-    renderMenorah(state.guessed.length);
-    launchConfetti(10);
-    showNextWord();
+    renderMenorah(total);
+    launchConfetti(14);
+
+    const candleHeadline =
+      total <= 8
+        ? `Mazel Tov! Candle #${total} Lit!`
+        : `All 8 Candles Lit! (${total} Words Guessed!)`;
+
+    prepareNextTurnWaiting({
+      icon: "🕎",
+      title: candleHeadline,
+      subtitle: "Seat the next student facing the class — the next word is hidden until you're ready.",
+      buttonText: state.roundSeconds > 0 ? "Reveal Next Word & Start Timer" : "Reveal Next Word"
+    });
   }
 
   function handleSkip() {
-    if (state.activeView !== "play" || !state.currentWord) return;
+    if (state.activeView !== "play" || state.turnState !== "active" || !state.currentWord) return;
     state.skipped.push(state.currentWord.text);
-    showNextWord();
+
+    prepareNextTurnWaiting({
+      icon: "⏭️",
+      title: "Word Skipped — Next Word Hidden",
+      subtitle: "Ready whenever your student is seated and facing the class!",
+      buttonText: state.roundSeconds > 0 ? "Reveal Next Word & Start Timer" : "Reveal Next Word"
+    });
+  }
+
+  function handleTurnTimeUp() {
+    stopCountdown();
+    const missedWord = state.currentWord ? state.currentWord.text : "";
+    if (missedWord) {
+      state.skipped.push(missedWord);
+    }
+
+    prepareNextTurnWaiting({
+      icon: "⏰",
+      title: missedWord ? `Time's Up! The word was: ${missedWord}` : "Time's Up!",
+      subtitle: "Seat the next student facing the class — a fresh word is hidden and ready.",
+      buttonText: state.roundSeconds > 0 ? "Reveal Next Word & Start Timer" : "Reveal Next Word"
+    });
   }
 
   function setWordHidden(hidden) {
@@ -573,14 +664,31 @@
     els.hideWordBtn.textContent = hidden ? "Show Word" : "Hide Word";
   }
 
+  function toggleHideWordMidTurn() {
+    if (state.activeView !== "play" || state.turnState !== "active") return;
+    if (state.isWordHidden) {
+      revealWordAndStartTurn();
+      return;
+    }
+    els.coverIcon.textContent = "🙈";
+    els.coverTitle.textContent = "Word Hidden — No Peeking!";
+    els.coverSubtitle.textContent = "Timer is paused while the word is covered.";
+    els.unhideWordBtn.textContent = "Show Word Again";
+    if (state.roundSeconds > 0) {
+      state.isPaused = true;
+      els.pauseBtn.textContent = "Resume";
+    }
+    setWordHidden(true);
+  }
+
   function startCountdown() {
     stopCountdown();
     state.timerId = window.setInterval(() => {
-      if (state.isPaused) return;
+      if (state.isPaused || state.turnState !== "active") return;
       state.timeLeft -= 1;
       updateTimerDisplay();
       if (state.timeLeft <= 0) {
-        endRound(true);
+        handleTurnTimeUp();
       }
     }, 1000);
   }
@@ -622,15 +730,19 @@
     updateTimerDisplay();
   }
 
-  function endRound(timeRanOut = false) {
+  function endRound() {
     stopCountdown();
-    // If the player was still working on a word when time ran out, include it in skipped/up next for review
-    if (state.currentWord && !state.guessed.includes(state.currentWord.text)) {
+    // Only count the current word as skipped if a student was actively mid-turn
+    if (
+      state.turnState === "active" &&
+      state.currentWord &&
+      !state.guessed.includes(state.currentWord.text)
+    ) {
       state.skipped.push(state.currentWord.text);
     }
 
     const score = state.guessed.length;
-    trackUsageEvent("round-completed", "Round Completed");
+    trackUsageEvent("round-completed", "Session Completed");
     const savedClass = recordRoundScore(score);
     els.summaryScore.textContent = String(score);
     els.summaryWordUnit.textContent = score === 1 ? "word" : "words";
@@ -646,18 +758,18 @@
 
     if (score >= 8) {
       els.summaryEmoji.textContent = "🕎✨";
-      els.summaryHeadline.textContent = "All Eight Nights Lit! Amazing!";
+      els.summaryHeadline.textContent = "All Eight Nights Lit! Amazing Session!";
       launchConfetti(28);
     } else if (score >= 4) {
       els.summaryEmoji.textContent = "🎉";
-      els.summaryHeadline.textContent = timeRanOut ? "Time's Up! Mazel Tov!" : "Great Round!";
+      els.summaryHeadline.textContent = "Mazel Tov! Great Session!";
       launchConfetti(18);
     } else {
       els.summaryEmoji.textContent = "🕯️";
-      els.summaryHeadline.textContent = timeRanOut ? "Time's Up! Nice Effort!" : "Round Complete!";
+      els.summaryHeadline.textContent = "Session Complete!";
     }
 
-    renderResultList(els.guessedList, state.guessed, "No words guessed yet — next round is yours!");
+    renderResultList(els.guessedList, state.guessed, "No words guessed yet — next session is yours!");
     renderResultList(els.skippedList, state.skipped, "None skipped!");
 
     showView("summary");
@@ -1043,19 +1155,19 @@
       savePrefs();
     });
 
-    els.startGameBtn.addEventListener("click", () => prepareReadyCurtain(false));
-    els.revealStartBtn.addEventListener("click", startRound);
+    els.startGameBtn.addEventListener("click", () => startRound(false));
+    els.revealStartBtn.addEventListener("click", () => startRound(false));
     els.backToSetupFromReadyBtn.addEventListener("click", () => showView("setup"));
 
     els.gotItBtn.addEventListener("click", handleGotIt);
     els.skipBtn.addEventListener("click", handleSkip);
     els.pauseBtn.addEventListener("click", togglePause);
     els.addTimeBtn.addEventListener("click", () => addExtraTime(15));
-    els.hideWordBtn.addEventListener("click", () => setWordHidden(!state.isWordHidden));
-    els.unhideWordBtn.addEventListener("click", () => setWordHidden(false));
-    els.endRoundBtn.addEventListener("click", () => endRound(false));
+    els.hideWordBtn.addEventListener("click", toggleHideWordMidTurn);
+    els.unhideWordBtn.addEventListener("click", revealWordAndStartTurn);
+    els.endRoundBtn.addEventListener("click", () => endRound());
 
-    els.nextPlayerBtn.addEventListener("click", () => prepareReadyCurtain(true));
+    els.nextPlayerBtn.addEventListener("click", () => startRound(true));
     els.viewLeaderboardFromSummaryBtn.addEventListener("click", openLeaderboardModal);
     els.backToSetupBtn.addEventListener("click", () => showView("setup"));
 
@@ -1127,6 +1239,14 @@
       if (state.activeView !== "play") return;
       if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
 
+      if (state.turnState === "waiting") {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          revealWordAndStartTurn();
+        }
+        return;
+      }
+
       if (event.key === "Enter" || event.key === "ArrowRight") {
         event.preventDefault();
         handleGotIt();
@@ -1138,7 +1258,7 @@
         togglePause();
       } else if (event.key === "h" || event.key === "H") {
         event.preventDefault();
-        setWordHidden(!state.isWordHidden);
+        toggleHideWordMidTurn();
       }
     });
   }
