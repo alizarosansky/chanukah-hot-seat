@@ -1,0 +1,810 @@
+(() => {
+  const STORAGE_KEY_CUSTOM = "chanukahHotSeat.customPacks.v1";
+  const STORAGE_KEY_PREFS = "chanukahHotSeat.prefs.v1";
+
+  const state = {
+    customPacks: loadCustomPacks(),
+    selectedPackId: "chanukah-traditions",
+    roundSeconds: 60,
+    shuffle: true,
+    showCategory: true,
+    editingPackId: null,
+
+    // Active game session state
+    deck: [],
+    deckIndex: 0,
+    currentWord: null,
+    guessed: [],
+    skipped: [],
+    timeLeft: 60,
+    totalRoundTime: 60,
+    timerId: null,
+    isPaused: false,
+    isWordHidden: false,
+    activeView: "setup"
+  };
+
+  // DOM references
+  const views = {
+    setup: document.getElementById("setupView"),
+    ready: document.getElementById("readyView"),
+    play: document.getElementById("playView"),
+    summary: document.getElementById("summaryView")
+  };
+
+  const els = {
+    packList: document.getElementById("packList"),
+    timerPresets: document.getElementById("timerPresets"),
+    customSecondsInput: document.getElementById("customSecondsInput"),
+    shuffleToggle: document.getElementById("shuffleToggle"),
+    showCategoryToggle: document.getElementById("showCategoryToggle"),
+    selectedSummary: document.getElementById("selectedSummary"),
+    startGameBtn: document.getElementById("startGameBtn"),
+
+    readyPackBadge: document.getElementById("readyPackBadge"),
+    readyMeta: document.getElementById("readyMeta"),
+    revealStartBtn: document.getElementById("revealStartBtn"),
+    backToSetupFromReadyBtn: document.getElementById("backToSetupFromReadyBtn"),
+
+    playPackName: document.getElementById("playPackName"),
+    scoreValue: document.getElementById("scoreValue"),
+    timerCluster: document.getElementById("timerCluster"),
+    timerDisplay: document.getElementById("timerDisplay"),
+    timerBarFill: document.getElementById("timerBarFill"),
+    pauseBtn: document.getElementById("pauseBtn"),
+    addTimeBtn: document.getElementById("addTimeBtn"),
+    hideWordBtn: document.getElementById("hideWordBtn"),
+    hiddenCover: document.getElementById("hiddenCover"),
+    unhideWordBtn: document.getElementById("unhideWordBtn"),
+    endRoundBtn: document.getElementById("endRoundBtn"),
+    wordCard: document.getElementById("wordCard"),
+    wordCategoryLabel: document.getElementById("wordCategoryLabel"),
+    targetWord: document.getElementById("targetWord"),
+    wordProgress: document.getElementById("wordProgress"),
+    skipBtn: document.getElementById("skipBtn"),
+    gotItBtn: document.getElementById("gotItBtn"),
+    menorahContainer: document.getElementById("menorahContainer"),
+    menorahMessage: document.getElementById("menorahMessage"),
+
+    summaryEmoji: document.getElementById("summaryEmoji"),
+    summaryHeadline: document.getElementById("summaryHeadline"),
+    summaryScore: document.getElementById("summaryScore"),
+    summaryWordUnit: document.getElementById("summaryWordUnit"),
+    guessedCount: document.getElementById("guessedCount"),
+    skippedCount: document.getElementById("skippedCount"),
+    guessedList: document.getElementById("guessedList"),
+    skippedList: document.getElementById("skippedList"),
+    nextPlayerBtn: document.getElementById("nextPlayerBtn"),
+    backToSetupBtn: document.getElementById("backToSetupBtn"),
+
+    customModal: document.getElementById("customModal"),
+    customModalTitle: document.getElementById("customModalTitle"),
+    openCustomModalBtn: document.getElementById("openCustomModalBtn"),
+    closeCustomModalBtn: document.getElementById("closeCustomModalBtn"),
+    cancelCustomModalBtn: document.getElementById("cancelCustomModalBtn"),
+    customPackForm: document.getElementById("customPackForm"),
+    customPackName: document.getElementById("customPackName"),
+    customPackWords: document.getElementById("customPackWords"),
+
+    howToModal: document.getElementById("howToModal"),
+    howToPlayBtn: document.getElementById("howToPlayBtn"),
+    closeHowToModalBtn: document.getElementById("closeHowToModalBtn"),
+    gotItHowToBtn: document.getElementById("gotItHowToBtn"),
+    fullscreenBtn: document.getElementById("fullscreenBtn"),
+    confettiLayer: document.getElementById("confettiLayer")
+  };
+
+  /* -------------------- STORAGE HELPERS -------------------- */
+
+  function loadCustomPacks() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_CUSTOM);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveCustomPacks() {
+    try {
+      localStorage.setItem(STORAGE_KEY_CUSTOM, JSON.stringify(state.customPacks));
+    } catch {
+      // Ignore storage quota errors in restricted browsing modes
+    }
+  }
+
+  function loadPrefs() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_PREFS);
+      if (!raw) return;
+      const prefs = JSON.parse(raw);
+      if (typeof prefs.roundSeconds === "number") state.roundSeconds = prefs.roundSeconds;
+      if (typeof prefs.shuffle === "boolean") state.shuffle = prefs.shuffle;
+      if (typeof prefs.showCategory === "boolean") state.showCategory = prefs.showCategory;
+      if (typeof prefs.selectedPackId === "string" && getPackById(prefs.selectedPackId)) {
+        state.selectedPackId = prefs.selectedPackId;
+      }
+    } catch {
+      // Ignore malformed stored preferences
+    }
+  }
+
+  function savePrefs() {
+    try {
+      localStorage.setItem(
+        STORAGE_KEY_PREFS,
+        JSON.stringify({
+          roundSeconds: state.roundSeconds,
+          shuffle: state.shuffle,
+          showCategory: state.showCategory,
+          selectedPackId: state.selectedPackId
+        })
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  /* -------------------- PACK MANAGEMENT -------------------- */
+
+  function getAllPacks() {
+    return [...(window.BUILTIN_PACKS || []), ...state.customPacks];
+  }
+
+  function getPackById(id) {
+    return getAllPacks().find((pack) => pack.id === id) || null;
+  }
+
+  function getSelectedPack() {
+    return getPackById(state.selectedPackId) || getAllPacks()[0];
+  }
+
+  function parseWordInput(rawText) {
+    const lines = rawText
+      .split(/\r?\n/)
+      .flatMap((line) => {
+        // Split comma-separated lists only when the line isn't a long sentence
+        if (line.includes(",") && line.length < 90 && !line.trim().endsWith(".")) {
+          return line.split(",");
+        }
+        return [line];
+      })
+      .map((item) => item.trim())
+      .filter(Boolean);
+
+    // Deduplicate while preserving order
+    const seen = new Set();
+    const unique = [];
+    for (const text of lines) {
+      const key = text.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        unique.push({ text, category: "Custom" });
+      }
+    }
+    return unique;
+  }
+
+  function renderPackList() {
+    const packs = getAllPacks();
+    els.packList.innerHTML = "";
+
+    packs.forEach((pack) => {
+      const isSelected = pack.id === state.selectedPackId;
+      const item = document.createElement("div");
+      item.className = `pack-item${isSelected ? " selected" : ""}`;
+      item.setAttribute("role", "radio");
+      item.setAttribute("aria-checked", String(isSelected));
+      item.tabIndex = 0;
+
+      const customActions = pack.isCustom
+        ? `<div class="pack-custom-actions">
+             <button type="button" class="pack-mini-btn edit" data-action="edit" data-id="${pack.id}">Edit</button>
+             <button type="button" class="pack-mini-btn delete" data-action="delete" data-id="${pack.id}">Delete</button>
+           </div>`
+        : "";
+
+      item.innerHTML = `
+        <div class="pack-top">
+          <span class="pack-emoji" aria-hidden="true">${pack.emoji || "📝"}</span>
+          <span class="pack-tag">${escapeHtml(pack.tag || "Custom")}</span>
+        </div>
+        <h3 class="pack-title">${escapeHtml(pack.title)}</h3>
+        <p class="pack-desc">${escapeHtml(pack.description || "Your saved classroom word list.")}</p>
+        <div class="pack-meta-row">
+          <span>${pack.words.length} ${pack.words.length === 1 ? "prompt" : "prompts"}</span>
+          ${customActions}
+        </div>
+      `;
+
+      item.addEventListener("click", (event) => {
+        const actionBtn = event.target.closest("[data-action]");
+        if (actionBtn) {
+          event.stopPropagation();
+          const action = actionBtn.dataset.action;
+          if (action === "edit") openCustomModal(pack.id);
+          if (action === "delete") deleteCustomPack(pack.id);
+          return;
+        }
+        selectPack(pack.id);
+      });
+
+      item.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          selectPack(pack.id);
+        }
+      });
+
+      els.packList.appendChild(item);
+    });
+
+    renderSelectedSummary();
+  }
+
+  function selectPack(packId) {
+    state.selectedPackId = packId;
+    // Reset deck whenever switching packs
+    state.deck = [];
+    state.deckIndex = 0;
+    savePrefs();
+    renderPackList();
+  }
+
+  function deleteCustomPack(packId) {
+    const pack = getPackById(packId);
+    if (!pack) return;
+    if (!window.confirm(`Delete "${pack.title}" from your saved lists?`)) return;
+
+    state.customPacks = state.customPacks.filter((p) => p.id !== packId);
+    saveCustomPacks();
+
+    if (state.selectedPackId === packId) {
+      state.selectedPackId = getAllPacks()[0].id;
+      savePrefs();
+    }
+    renderPackList();
+  }
+
+  function renderSelectedSummary() {
+    const pack = getSelectedPack();
+    const timerText = state.roundSeconds > 0 ? formatTime(state.roundSeconds) : "No timer (relaxed)";
+    els.selectedSummary.innerHTML = `
+      <strong>Ready to play:</strong> ${escapeHtml(pack.title)} (${pack.words.length} prompts) ·
+      <strong>Timer:</strong> ${timerText}
+    `;
+  }
+
+  /* -------------------- TIMER & SETTINGS -------------------- */
+
+  function syncTimerControls() {
+    const chips = els.timerPresets.querySelectorAll(".chip");
+    chips.forEach((chip) => {
+      const secs = Number(chip.dataset.seconds);
+      chip.classList.toggle("active", secs === state.roundSeconds);
+    });
+
+    if (state.roundSeconds > 0) {
+      els.customSecondsInput.value = String(state.roundSeconds);
+    }
+    els.shuffleToggle.checked = state.shuffle;
+    els.showCategoryToggle.checked = state.showCategory;
+    renderSelectedSummary();
+  }
+
+  function formatTime(totalSeconds) {
+    const safe = Math.max(0, Math.ceil(totalSeconds));
+    const mins = Math.floor(safe / 60);
+    const secs = safe % 60;
+    return `${mins}:${String(secs).padStart(2, "0")}`;
+  }
+
+  /* -------------------- VIEW NAVIGATION -------------------- */
+
+  function showView(viewName) {
+    state.activeView = viewName;
+    Object.entries(views).forEach(([name, el]) => {
+      el.classList.toggle("active", name === viewName);
+    });
+  }
+
+  /* -------------------- GAMEPLAY -------------------- */
+
+  function buildDeckForPack(pack) {
+    const items = pack.words.map((w) => ({ ...w }));
+    if (state.shuffle) {
+      for (let i = items.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [items[i], items[j]] = [items[j], items[i]];
+      }
+    }
+    return items;
+  }
+
+  function prepareReadyCurtain(keepExistingDeck = false) {
+    const pack = getSelectedPack();
+    if (!pack || pack.words.length === 0) return;
+
+    if (!keepExistingDeck || state.deck.length === 0 || state.deckIndex >= state.deck.length) {
+      state.deck = buildDeckForPack(pack);
+      state.deckIndex = 0;
+    }
+
+    const remaining = state.deck.length - state.deckIndex;
+    els.readyPackBadge.textContent = `${pack.emoji || "🕎"} ${pack.title}`;
+    const timerLabel =
+      state.roundSeconds > 0 ? `${formatTime(state.roundSeconds)} on the clock` : "Relaxed mode (no timer)";
+    els.readyMeta.textContent = `${timerLabel} · ${remaining} fresh ${remaining === 1 ? "word" : "words"} ready`;
+
+    showView("ready");
+  }
+
+  function startRound() {
+    const pack = getSelectedPack();
+    state.guessed = [];
+    state.skipped = [];
+    state.isPaused = false;
+    state.isWordHidden = false;
+    state.timeLeft = state.roundSeconds;
+    state.totalRoundTime = state.roundSeconds;
+
+    els.playPackName.textContent = pack.title;
+    els.scoreValue.textContent = "0";
+    els.pauseBtn.textContent = "Pause";
+    setWordHidden(false);
+    renderMenorah(0);
+
+    // Configure timer visibility
+    const hasTimer = state.roundSeconds > 0;
+    els.pauseBtn.hidden = !hasTimer;
+    els.addTimeBtn.hidden = !hasTimer;
+    els.timerBarFill.parentElement.hidden = !hasTimer;
+    updateTimerDisplay();
+
+    showNextWord();
+    showView("play");
+
+    if (hasTimer) {
+      startCountdown();
+    }
+  }
+
+  function showNextWord() {
+    const pack = getSelectedPack();
+    if (state.deckIndex >= state.deck.length) {
+      // Deck finished! Reshuffle automatically if we still have time, or end if pack had 1 word
+      state.deck = buildDeckForPack(pack);
+      state.deckIndex = 0;
+    }
+
+    state.currentWord = state.deck[state.deckIndex];
+    state.deckIndex += 1;
+
+    els.targetWord.textContent = state.currentWord.text;
+    els.targetWord.classList.toggle("long-prompt", state.currentWord.text.length > 26);
+
+    if (state.showCategory && state.currentWord.category) {
+      els.wordCategoryLabel.textContent = state.currentWord.category;
+      els.wordCategoryLabel.hidden = false;
+    } else {
+      els.wordCategoryLabel.hidden = true;
+    }
+
+    els.wordProgress.textContent = `Card ${state.deckIndex} of ${state.deck.length}`;
+  }
+
+  function handleGotIt() {
+    if (state.activeView !== "play" || !state.currentWord) return;
+    state.guessed.push(state.currentWord.text);
+    els.scoreValue.textContent = String(state.guessed.length);
+
+    els.wordCard.classList.remove("flash-correct");
+    void els.wordCard.offsetWidth;
+    els.wordCard.classList.add("flash-correct");
+
+    renderMenorah(state.guessed.length);
+    launchConfetti(10);
+    showNextWord();
+  }
+
+  function handleSkip() {
+    if (state.activeView !== "play" || !state.currentWord) return;
+    state.skipped.push(state.currentWord.text);
+    showNextWord();
+  }
+
+  function setWordHidden(hidden) {
+    state.isWordHidden = hidden;
+    els.wordCard.classList.toggle("is-hidden", hidden);
+    els.hiddenCover.setAttribute("aria-hidden", String(!hidden));
+    els.targetWord.setAttribute("aria-hidden", String(hidden));
+    els.hideWordBtn.textContent = hidden ? "Show Word" : "Hide Word";
+  }
+
+  function startCountdown() {
+    stopCountdown();
+    state.timerId = window.setInterval(() => {
+      if (state.isPaused) return;
+      state.timeLeft -= 1;
+      updateTimerDisplay();
+      if (state.timeLeft <= 0) {
+        endRound(true);
+      }
+    }, 1000);
+  }
+
+  function stopCountdown() {
+    if (state.timerId !== null) {
+      window.clearInterval(state.timerId);
+      state.timerId = null;
+    }
+  }
+
+  function updateTimerDisplay() {
+    if (state.roundSeconds <= 0) {
+      els.timerDisplay.textContent = "∞";
+      els.timerDisplay.className = "timer-readout";
+      return;
+    }
+
+    els.timerDisplay.textContent = formatTime(state.timeLeft);
+    const pct = state.totalRoundTime > 0 ? Math.max(0, (state.timeLeft / state.totalRoundTime) * 100) : 0;
+    els.timerBarFill.style.width = `${pct}%`;
+
+    const isUrgent = state.timeLeft <= 10;
+    const isWarning = state.timeLeft <= 20 && !isUrgent;
+    els.timerDisplay.className = `timer-readout${isUrgent ? " urgent" : isWarning ? " warning" : ""}`;
+    els.timerBarFill.classList.toggle("urgent", isUrgent);
+  }
+
+  function togglePause() {
+    if (state.roundSeconds <= 0 || state.activeView !== "play") return;
+    state.isPaused = !state.isPaused;
+    els.pauseBtn.textContent = state.isPaused ? "Resume" : "Pause";
+  }
+
+  function addExtraTime(seconds) {
+    if (state.roundSeconds <= 0 || state.activeView !== "play") return;
+    state.timeLeft += seconds;
+    state.totalRoundTime = Math.max(state.totalRoundTime, state.timeLeft);
+    updateTimerDisplay();
+  }
+
+  function endRound(timeRanOut = false) {
+    stopCountdown();
+    // If the player was still working on a word when time ran out, include it in skipped/up next for review
+    if (state.currentWord && !state.guessed.includes(state.currentWord.text)) {
+      state.skipped.push(state.currentWord.text);
+    }
+
+    const score = state.guessed.length;
+    els.summaryScore.textContent = String(score);
+    els.summaryWordUnit.textContent = score === 1 ? "word" : "words";
+    els.guessedCount.textContent = String(state.guessed.length);
+    els.skippedCount.textContent = String(state.skipped.length);
+
+    if (score >= 8) {
+      els.summaryEmoji.textContent = "🕎✨";
+      els.summaryHeadline.textContent = "All Eight Nights Lit! Amazing!";
+      launchConfetti(28);
+    } else if (score >= 4) {
+      els.summaryEmoji.textContent = "🎉";
+      els.summaryHeadline.textContent = timeRanOut ? "Time's Up! Mazel Tov!" : "Great Round!";
+      launchConfetti(18);
+    } else {
+      els.summaryEmoji.textContent = "🕯️";
+      els.summaryHeadline.textContent = timeRanOut ? "Time's Up! Nice Effort!" : "Round Complete!";
+    }
+
+    renderResultList(els.guessedList, state.guessed, "No words guessed yet — next round is yours!");
+    renderResultList(els.skippedList, state.skipped, "None skipped!");
+
+    showView("summary");
+  }
+
+  function renderResultList(container, items, emptyMessage) {
+    container.innerHTML = "";
+    if (items.length === 0) {
+      const li = document.createElement("li");
+      li.className = "empty-note";
+      li.textContent = emptyMessage;
+      container.appendChild(li);
+      return;
+    }
+    items.forEach((word) => {
+      const li = document.createElement("li");
+      li.textContent = word;
+      container.appendChild(li);
+    });
+  }
+
+  /* -------------------- INTERACTIVE MENORAH SVG -------------------- */
+
+  function buildMenorahSvg() {
+    // 9 candle positions: 4 left, Shamash in center (higher), 4 right
+    const candles = [
+      { x: 46, y: 46, isShamash: false, order: 1 },
+      { x: 80, y: 46, isShamash: false, order: 2 },
+      { x: 114, y: 46, isShamash: false, order: 3 },
+      { x: 148, y: 46, isShamash: false, order: 4 },
+      { x: 190, y: 32, isShamash: true, order: 0 },
+      { x: 232, y: 46, isShamash: false, order: 5 },
+      { x: 266, y: 46, isShamash: false, order: 6 },
+      { x: 300, y: 46, isShamash: false, order: 7 },
+      { x: 334, y: 46, isShamash: false, order: 8 }
+    ];
+
+    const candleMarkup = candles
+      .map((c) => {
+        const bodyHeight = c.isShamash ? 40 : 28;
+        const bodyColor = c.isShamash ? "#ffd970" : "#60a5fa";
+        const flameY = c.y - 6;
+        const litClass = c.isShamash ? "flame lit" : "flame";
+        return `
+          <g class="candle-group" data-order="${c.order}">
+            <g class="${litClass}" data-flame="${c.order}">
+              <ellipse cx="${c.x}" cy="${flameY - 8}" rx="8" ry="12" fill="rgba(255, 217, 112, 0.35)" />
+              <path d="M${c.x} ${flameY - 18} C${c.x + 6} ${flameY - 9} ${c.x + 5} ${flameY} ${c.x} ${flameY} C${c.x - 5} ${flameY} ${c.x - 6} ${flameY - 9} ${c.x} ${flameY - 18} Z" fill="#ffb703" />
+              <path d="M${c.x} ${flameY - 12} C${c.x + 3} ${flameY - 6} ${c.x + 2.5} ${flameY - 1} ${c.x} ${flameY - 1} C${c.x - 2.5} ${flameY - 1} ${c.x - 3} ${flameY - 6} ${c.x} ${flameY - 12} Z" fill="#fff7cc" />
+            </g>
+            <line x1="${c.x}" y1="${c.y - 4}" x2="${c.x}" y2="${c.y}" stroke="#fef3c7" stroke-width="1.6" />
+            <rect x="${c.x - 5}" y="${c.y}" width="10" height="${bodyHeight}" rx="3" fill="${bodyColor}" stroke="#dbeafe" stroke-width="1" />
+          </g>
+        `;
+      })
+      .join("");
+
+    els.menorahContainer.innerHTML = `
+      <svg viewBox="0 0 380 112" width="380" height="96" role="img" aria-label="Chanukah Menorah">
+        <!-- Menorah branches -->
+        <path d="M46 74 C46 92 190 92 190 92 C190 92 334 92 334 74" fill="none" stroke="#f5b727" stroke-width="5" stroke-linecap="round" />
+        <path d="M80 74 C80 88 190 88 190 88 C190 88 300 88 300 74" fill="none" stroke="#ffd970" stroke-width="4" stroke-linecap="round" />
+        <path d="M114 74 C114 84 190 84 190 84 C190 84 266 84 266 74" fill="none" stroke="#f5b727" stroke-width="3.5" stroke-linecap="round" />
+        <path d="M148 74 C148 80 190 80 190 80 C190 80 232 80 232 74" fill="none" stroke="#ffd970" stroke-width="3.5" stroke-linecap="round" />
+        <!-- Stem & base -->
+        <rect x="185" y="72" width="10" height="28" rx="3" fill="#f5b727" />
+        <path d="M150 106 L230 106 L220 98 L160 98 Z" fill="#ffd970" />
+        ${candleMarkup}
+      </svg>
+    `;
+  }
+
+  function renderMenorah(litCount) {
+    const flames = els.menorahContainer.querySelectorAll("[data-flame]");
+    flames.forEach((flame) => {
+      const order = Number(flame.getAttribute("data-flame"));
+      if (order === 0) {
+        flame.classList.add("lit");
+      } else {
+        flame.classList.toggle("lit", order <= litCount);
+      }
+    });
+
+    if (litCount === 0) {
+      els.menorahMessage.textContent = "Shamash is lit! Guess words to light all 8 candles.";
+    } else if (litCount < 8) {
+      els.menorahMessage.textContent = `${litCount} of 8 candles lit — keep those clues coming!`;
+    } else if (litCount === 8) {
+      els.menorahMessage.textContent = "All 8 candles are glowing! Full Chanukah miracle!";
+    } else {
+      els.menorahMessage.textContent = `Full menorah glowing + ${litCount - 8} bonus gelt!`;
+    }
+  }
+
+  /* -------------------- CELEBRATION CONFETTI -------------------- */
+
+  function launchConfetti(count) {
+    const symbols = ["✦", "✧", "✡", "✨", "🪙"];
+    const colors = ["#ffd970", "#93c5fd", "#ffffff", "#fbbf24", "#60a5fa"];
+
+    for (let i = 0; i < count; i++) {
+      const piece = document.createElement("span");
+      piece.className = "confetti-piece";
+      piece.textContent = symbols[Math.floor(Math.random() * symbols.length)];
+      piece.style.left = `${8 + Math.random() * 84}%`;
+      piece.style.color = colors[Math.floor(Math.random() * colors.length)];
+      piece.style.animationDelay = `${Math.random() * 0.25}s`;
+      piece.style.fontSize = `${1 + Math.random() * 0.7}rem`;
+      els.confettiLayer.appendChild(piece);
+      window.setTimeout(() => piece.remove(), 1650);
+    }
+  }
+
+  /* -------------------- MODALS -------------------- */
+
+  function openCustomModal(editPackId = null) {
+    state.editingPackId = editPackId;
+    if (editPackId) {
+      const pack = getPackById(editPackId);
+      if (!pack) return;
+      els.customModalTitle.textContent = "Edit Custom Word List";
+      els.customPackName.value = pack.title;
+      els.customPackWords.value = pack.words.map((w) => w.text).join("\n");
+    } else {
+      els.customModalTitle.textContent = "Create a Custom Word List";
+      els.customPackName.value = "";
+      els.customPackWords.value = "";
+    }
+    els.customModal.hidden = false;
+    els.customPackName.focus();
+  }
+
+  function closeCustomModal() {
+    els.customModal.hidden = true;
+    state.editingPackId = null;
+  }
+
+  function handleSaveCustomPack(event) {
+    event.preventDefault();
+    const title = els.customPackName.value.trim();
+    const words = parseWordInput(els.customPackWords.value);
+
+    if (!title) {
+      els.customPackName.focus();
+      return;
+    }
+    if (words.length < 2) {
+      window.alert("Please enter at least 2 words or prompts so your class can play a round.");
+      els.customPackWords.focus();
+      return;
+    }
+
+    if (state.editingPackId) {
+      const existing = state.customPacks.find((p) => p.id === state.editingPackId);
+      if (existing) {
+        existing.title = title;
+        existing.words = words;
+        state.selectedPackId = existing.id;
+      }
+    } else {
+      const newPack = {
+        id: `custom-${Date.now()}`,
+        title,
+        emoji: "📝",
+        tag: "Custom",
+        description: "Custom classroom list saved on this device.",
+        isCustom: true,
+        words
+      };
+      state.customPacks.unshift(newPack);
+      state.selectedPackId = newPack.id;
+    }
+
+    state.deck = [];
+    state.deckIndex = 0;
+    saveCustomPacks();
+    savePrefs();
+    renderPackList();
+    closeCustomModal();
+  }
+
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  }
+
+  function escapeHtml(text) {
+    return String(text)
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;");
+  }
+
+  /* -------------------- EVENT LISTENERS -------------------- */
+
+  function bindEvents() {
+    els.timerPresets.addEventListener("click", (event) => {
+      const chip = event.target.closest(".chip");
+      if (!chip) return;
+      state.roundSeconds = Number(chip.dataset.seconds);
+      savePrefs();
+      syncTimerControls();
+    });
+
+    els.customSecondsInput.addEventListener("input", () => {
+      const val = Number(els.customSecondsInput.value);
+      if (Number.isFinite(val) && val >= 10 && val <= 600) {
+        state.roundSeconds = Math.round(val);
+        savePrefs();
+        syncTimerControls();
+      }
+    });
+
+    els.shuffleToggle.addEventListener("change", () => {
+      state.shuffle = els.shuffleToggle.checked;
+      savePrefs();
+    });
+
+    els.showCategoryToggle.addEventListener("change", () => {
+      state.showCategory = els.showCategoryToggle.checked;
+      savePrefs();
+    });
+
+    els.startGameBtn.addEventListener("click", () => prepareReadyCurtain(false));
+    els.revealStartBtn.addEventListener("click", startRound);
+    els.backToSetupFromReadyBtn.addEventListener("click", () => showView("setup"));
+
+    els.gotItBtn.addEventListener("click", handleGotIt);
+    els.skipBtn.addEventListener("click", handleSkip);
+    els.pauseBtn.addEventListener("click", togglePause);
+    els.addTimeBtn.addEventListener("click", () => addExtraTime(15));
+    els.hideWordBtn.addEventListener("click", () => setWordHidden(!state.isWordHidden));
+    els.unhideWordBtn.addEventListener("click", () => setWordHidden(false));
+    els.endRoundBtn.addEventListener("click", () => endRound(false));
+
+    els.nextPlayerBtn.addEventListener("click", () => prepareReadyCurtain(true));
+    els.backToSetupBtn.addEventListener("click", () => showView("setup"));
+
+    els.openCustomModalBtn.addEventListener("click", () => openCustomModal(null));
+    els.closeCustomModalBtn.addEventListener("click", closeCustomModal);
+    els.cancelCustomModalBtn.addEventListener("click", closeCustomModal);
+    els.customPackForm.addEventListener("submit", handleSaveCustomPack);
+
+    els.howToPlayBtn.addEventListener("click", () => {
+      els.howToModal.hidden = false;
+    });
+    els.closeHowToModalBtn.addEventListener("click", () => {
+      els.howToModal.hidden = true;
+    });
+    els.gotItHowToBtn.addEventListener("click", () => {
+      els.howToModal.hidden = true;
+    });
+
+    [els.customModal, els.howToModal].forEach((modal) => {
+      modal.addEventListener("click", (event) => {
+        if (event.target === modal) modal.hidden = true;
+      });
+    });
+
+    els.fullscreenBtn.addEventListener("click", toggleFullscreen);
+
+    document.addEventListener("fullscreenchange", () => {
+      els.fullscreenBtn.textContent = document.fullscreenElement ? "Exit Full Screen" : "Full Screen";
+    });
+
+    // Teacher keyboard shortcuts during gameplay
+    document.addEventListener("keydown", (event) => {
+      if (!els.customModal.hidden || !els.howToModal.hidden) {
+        if (event.key === "Escape") {
+          els.customModal.hidden = true;
+          els.howToModal.hidden = true;
+        }
+        return;
+      }
+
+      if (state.activeView !== "play") return;
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+
+      if (event.key === "Enter" || event.key === "ArrowRight") {
+        event.preventDefault();
+        handleGotIt();
+      } else if (event.key === "s" || event.key === "S") {
+        event.preventDefault();
+        handleSkip();
+      } else if (event.key === " ") {
+        event.preventDefault();
+        togglePause();
+      } else if (event.key === "h" || event.key === "H") {
+        event.preventDefault();
+        setWordHidden(!state.isWordHidden);
+      }
+    });
+  }
+
+  /* -------------------- INIT -------------------- */
+
+  function init() {
+    loadPrefs();
+    buildMenorahSvg();
+    syncTimerControls();
+    renderPackList();
+    bindEvents();
+  }
+
+  init();
+})();

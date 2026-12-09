@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chanukah Hot Seat — Classroom Word Game</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Fredoka:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="starfield" aria-hidden="true"></div>
+
+    <div class="app-shell">
+      <header class="top-bar">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 48 48" width="38" height="38" fill="none">
+              <rect x="21" y="4" width="6" height="9" rx="3" fill="#ffd970" />
+              <path
+                d="M11 16C11 13.8 12.8 12 15 12H33C35.2 12 37 13.8 37 16V29L24 43L11 29V16Z"
+                fill="#3b82f6"
+                stroke="#ffd970"
+                stroke-width="2.5"
+              />
+              <text
+                x="24"
+                y="29"
+                text-anchor="middle"
+                fill="#fff8dc"
+                font-family="Fredoka, sans-serif"
+                font-size="16"
+                font-weight="700"
+              >
+                נ
+              </text>
+            </svg>
+          </span>
+          <div>
+            <h1>Chanukah Hot Seat</h1>
+            <p class="subtitle">Face the class, listen for clues, and light up the menorah!</p>
+          </div>
+        </div>
+
+        <div class="top-actions">
+          <button type="button" id="howToPlayBtn" class="btn btn-ghost">
+            How to Play
+          </button>
+          <button type="button" id="fullscreenBtn" class="btn btn-ghost">
+            Full Screen
+          </button>
+        </div>
+      </header>
+
+      <main class="main-stage">
+        <!-- SETUP VIEW -->
+        <section id="setupView" class="view active" aria-label="Game setup">
+          <div class="setup-grid">
+            <div class="card pack-card">
+              <div class="card-header">
+                <div>
+                  <h2>1. Choose a Word Pack</h2>
+                  <p class="muted">Pick a ready-to-play pack or use your own classroom list.</p>
+                </div>
+                <button type="button" id="openCustomModalBtn" class="btn btn-gold">
+                  + Create Custom List
+                </button>
+              </div>
+
+              <div id="packList" class="pack-list" role="radiogroup" aria-label="Word packs"></div>
+            </div>
+
+            <div class="card settings-card">
+              <h2>2. Round Settings</h2>
+              <p class="muted">Adjust the timer to match your grade level and activity.</p>
+
+              <div class="setting-group">
+                <label class="setting-label">Round Timer</label>
+                <div class="timer-presets" id="timerPresets">
+                  <button type="button" class="chip" data-seconds="30">30s</button>
+                  <button type="button" class="chip" data-seconds="45">45s</button>
+                  <button type="button" class="chip active" data-seconds="60">60s</button>
+                  <button type="button" class="chip" data-seconds="90">90s</button>
+                  <button type="button" class="chip" data-seconds="120">2 min</button>
+                  <button type="button" class="chip" data-seconds="0">No Timer</button>
+                </div>
+
+                <div class="custom-timer-row">
+                  <label for="customSecondsInput">Or custom seconds:</label>
+                  <input
+                    id="customSecondsInput"
+                    type="number"
+                    min="10"
+                    max="600"
+                    step="5"
+                    value="60"
+                  />
+                </div>
+              </div>
+
+              <div class="setting-group">
+                <label class="toggle-row">
+                  <input type="checkbox" id="shuffleToggle" checked />
+                  <span>Shuffle words each game</span>
+                </label>
+                <label class="toggle-row">
+                  <input type="checkbox" id="showCategoryToggle" checked />
+                  <span>Show category hint on the board</span>
+                </label>
+              </div>
+
+              <div class="selected-summary" id="selectedSummary"></div>
+
+              <button type="button" id="startGameBtn" class="btn btn-primary btn-xl">
+                Start Hot Seat Round
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- READY / PRIVACY CURTAIN VIEW -->
+        <section id="readyView" class="view" aria-label="Get ready for Hot Seat">
+          <div class="card curtain-card">
+            <div class="dreidel-spinner" aria-hidden="true">
+              <svg viewBox="0 0 64 64" width="76" height="76" fill="none">
+                <rect x="28" y="4" width="8" height="12" rx="4" fill="#ffd970" />
+                <path
+                  d="M14 20C14 16.7 16.7 14 20 14H44C47.3 14 50 16.7 50 20V38L32 58L14 38V20Z"
+                  fill="#2563eb"
+                  stroke="#ffd970"
+                  stroke-width="3"
+                />
+                <text
+                  x="32"
+                  y="38"
+                  text-anchor="middle"
+                  fill="#fff8dc"
+                  font-family="Fredoka, sans-serif"
+                  font-size="22"
+                  font-weight="700"
+                >
+                  ג
+                </text>
+              </svg>
+            </div>
+            <span class="pill-badge" id="readyPackBadge">Chanukah Traditions</span>
+            <h2>Seat the Hot Seat Player!</h2>
+            <p class="curtain-instructions">
+              Have one student sit facing the class with their <strong>back to the board</strong>.
+              When everyone is ready and the player can't peek, reveal the first word!
+            </p>
+            <div class="curtain-meta" id="readyMeta"></div>
+            <div class="curtain-actions">
+              <button type="button" id="revealStartBtn" class="btn btn-primary btn-xl">
+                Show Word &amp; Start Timer
+              </button>
+              <button type="button" id="backToSetupFromReadyBtn" class="btn btn-ghost">
+                Change Pack or Timer
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- PLAY VIEW -->
+        <section id="playView" class="view" aria-label="Active Hot Seat round">
+          <div class="play-hud">
+            <div class="hud-left">
+              <span class="pill-badge" id="playPackName">Pack Name</span>
+              <span class="gelt-counter" aria-live="polite">
+                <span class="gelt-coin" aria-hidden="true">✡</span>
+                <strong id="scoreValue">0</strong> guessed
+              </span>
+            </div>
+
+            <div class="timer-cluster" id="timerCluster">
+              <div class="timer-readout" id="timerDisplay" aria-live="off">1:00</div>
+              <div class="timer-bar-track" aria-hidden="true">
+                <div class="timer-bar-fill" id="timerBarFill"></div>
+              </div>
+              <div class="timer-mini-actions">
+                <button type="button" id="pauseBtn" class="btn btn-sm btn-ghost">Pause</button>
+                <button type="button" id="addTimeBtn" class="btn btn-sm btn-ghost">+15s</button>
+              </div>
+            </div>
+
+            <div class="hud-right">
+              <button type="button" id="hideWordBtn" class="btn btn-sm btn-ghost">
+                Hide Word
+              </button>
+              <button type="button" id="endRoundBtn" class="btn btn-sm btn-danger-soft">
+                End Round
+              </button>
+            </div>
+          </div>
+
+          <div class="board-stage">
+            <div class="word-card" id="wordCard">
+              <div class="word-card-sparkles" aria-hidden="true">✦ ✧ ✦</div>
+              <div class="word-hint-label" id="wordCategoryLabel">Chanukah</div>
+              <div class="target-word" id="targetWord" aria-live="polite">Dreidel</div>
+              <div class="hidden-cover" id="hiddenCover" aria-hidden="true">
+                <span class="cover-icon">🙈</span>
+                <p>Word Hidden — No Peeking!</p>
+                <button type="button" id="unhideWordBtn" class="btn btn-gold">
+                  Show Word Again
+                </button>
+              </div>
+              <div class="word-progress" id="wordProgress">Card 1 of 20</div>
+            </div>
+
+            <div class="play-controls">
+              <button type="button" id="skipBtn" class="btn btn-skip btn-lg">
+                Skip Word
+              </button>
+              <button type="button" id="gotItBtn" class="btn btn-success btn-lg">
+                Got It! Light a Candle
+              </button>
+            </div>
+          </div>
+
+          <!-- INTERACTIVE CHANUKIAH / MENORAH PROGRESS -->
+          <div class="menorah-panel" aria-label="Menorah progress">
+            <div class="menorah-caption">
+              <span id="menorahMessage">Light candles as the class guesses words!</span>
+            </div>
+            <div class="menorah-svg-wrap" id="menorahContainer"></div>
+          </div>
+
+          <p class="shortcut-bar" aria-hidden="true">
+            Teacher shortcuts: <kbd>Enter</kbd> Got It · <kbd>S</kbd> Skip · <kbd>Space</kbd> Pause · <kbd>H</kbd> Hide Word
+          </p>
+        </section>
+
+        <!-- SUMMARY VIEW -->
+        <section id="summaryView" class="view" aria-label="Round summary">
+          <div class="card summary-card">
+            <div class="summary-banner">
+              <span class="summary-emoji" id="summaryEmoji" aria-hidden="true">🕎</span>
+              <h2 id="summaryHeadline">Mazel Tov! Round Complete!</h2>
+              <p class="summary-score-line">
+                Your Hot Seat player guessed <strong id="summaryScore">0</strong>
+                <span id="summaryWordUnit">words</span>!
+              </p>
+            </div>
+
+            <div class="summary-lists">
+              <div class="summary-col">
+                <h3>Guessed Words (<span id="guessedCount">0</span>)</h3>
+                <ul id="guessedList" class="result-list guessed-list"></ul>
+              </div>
+              <div class="summary-col">
+                <h3>Skipped / Up Next (<span id="skippedCount">0</span>)</h3>
+                <ul id="skippedList" class="result-list skipped-list"></ul>
+              </div>
+            </div>
+
+            <div class="summary-actions">
+              <button type="button" id="nextPlayerBtn" class="btn btn-primary btn-xl">
+                Next Player (Same Pack)
+              </button>
+              <button type="button" id="backToSetupBtn" class="btn btn-ghost btn-lg">
+                Choose Another Pack
+              </button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- CUSTOM PACK MODAL -->
+    <div id="customModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="customModalTitle" hidden>
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="customModalTitle">Create a Custom Word List</h2>
+          <button type="button" class="icon-close" id="closeCustomModalBtn" aria-label="Close">
+            ×
+          </button>
+        </div>
+        <form id="customPackForm" class="modal-body">
+          <div class="field">
+            <label for="customPackName">List Title</label>
+            <input
+              id="customPackName"
+              type="text"
+              placeholder="e.g., Grade 4 Science Vocabulary"
+              required
+              maxlength="60"
+            />
+          </div>
+
+          <div class="field">
+            <label for="customPackWords">
+              Words, Sentences, or Prompts
+              <span class="field-hint">(one per line, or separated by commas)</span>
+            </label>
+            <textarea
+              id="customPackWords"
+              rows="8"
+              placeholder="Photosynthesis&#10;Evaporation&#10;Gravity&#10;A plant making its own food"
+              required
+            ></textarea>
+          </div>
+
+          <div class="modal-footer">
+            <button type="button" id="cancelCustomModalBtn" class="btn btn-ghost">
+              Cancel
+            </button>
+            <button type="submit" class="btn btn-gold">
+              Save &amp; Select List
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- HOW TO PLAY MODAL -->
+    <div id="howToModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="howToModalTitle" hidden>
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="howToModalTitle">How to Play Chanukah Hot Seat</h2>
+          <button type="button" class="icon-close" id="closeHowToModalBtn" aria-label="Close">
+            ×
+          </button>
+        </div>
+        <div class="modal-body how-to-body">
+          <ol class="steps-list">
+            <li>
+              <strong>Set the Hot Seat:</strong> Place one chair at the front of the room facing the
+              class, with the student's back to the screen.
+            </li>
+            <li>
+              <strong>Pick a Pack &amp; Timer:</strong> Choose a built-in Chanukah, icebreaker, or
+              review pack — or paste your own vocabulary list.
+            </li>
+            <li>
+              <strong>Give Great Clues:</strong> Classmates give clues, definitions, examples, or
+              answer yes/no questions without saying the exact word on the board!
+            </li>
+            <li>
+              <strong>Light the Menorah:</strong> Click <em>Got It!</em> for every correct guess to
+              light another candle on the Chanukiah before time runs out.
+            </li>
+          </ol>
+          <div class="modal-footer">
+            <button type="button" id="gotItHowToBtn" class="btn btn-primary">
+              Let's Play!
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CONFETTI LAYER -->
+    <div id="confettiLayer" class="confetti-layer" aria-hidden="true"></div>
+
+    <script src="./packs.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>
