@@ -503,7 +503,7 @@
       state.deckIndex = 0;
     }
 
-    trackUsageEvent("round-started", `Session Started: ${pack.title}`);
+    trackUsageEvent("round-started", "Session Started");
     state.guessed = [];
     state.skipped = [];
     state.isPaused = false;
